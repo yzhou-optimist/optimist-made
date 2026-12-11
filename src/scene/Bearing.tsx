@@ -39,9 +39,9 @@ export function Bearing() {
   const spinners = useRef<(Group | null)[]>([]);
 
   useEffect(() => {
-    runtime.nodes.male = male.current;
-    runtime.nodes.female = female.current;
-    return () => { runtime.nodes.male = runtime.nodes.female = null; };
+    runtime.nodes.male = male.current ?? undefined;
+    runtime.nodes.female = female.current ?? undefined;
+    return () => { delete runtime.nodes.male; delete runtime.nodes.female; };
   }, []);
 
   useFrame((_, delta) => {

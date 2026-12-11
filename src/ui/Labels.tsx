@@ -20,7 +20,7 @@ export function Labels() {
       if (!el) return [];
       const a = (l.at[2] * Math.PI) / 180;
       const at = new Vector3(l.at[0] * Math.cos(a), l.at[1], l.at[0] * Math.sin(a));
-      return [{ el, side: l.part.startsWith('m_') ? 'male' as const : 'female' as const, at, born }];
+      return [{ el, on: l.on, at, born }];
     });
     return () => { runtime.labels = []; };
   }, [labels]);

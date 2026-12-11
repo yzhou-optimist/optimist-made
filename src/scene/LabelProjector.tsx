@@ -10,14 +10,14 @@ const SETTLE = 1200;
 
 /**
  * Pins the HTML labels (src/ui/Labels.tsx) to points on the model.
- * Each frame: take the label's point on the male or female, convert to world space, project it to the screen,
+ * Each frame: take the label's point on its node (runtime.nodes), convert to world space, project it to the screen,
  * then move the DOM node there with a CSS transform. Writing styles directly avoids re-rendering React every frame.
  */
 export function LabelProjector() {
   useFrame(({ camera, size }) => {
     const now = performance.now();
     for (const label of runtime.labels) {
-      const node = label.side === 'male' ? runtime.nodes.male : runtime.nodes.female;
+      const node = runtime.nodes[label.on];
       if (!node) continue;
       node.localToWorld(p.copy(label.at)).project(camera);
       const x = (p.x * 0.5 + 0.5) * size.width;

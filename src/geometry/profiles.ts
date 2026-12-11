@@ -131,14 +131,14 @@ function addNested(l: Layout) {
 }
 
 /** Points on a circle of radius `radius` around the origin, from latitude a0 to a1 (radians), as (r, y). */
-function arc(radius: number, a0: number, a1: number): Point[] {
+export function arc(radius: number, a0: number, a1: number): Point[] {
   const steps = Math.max(2, Math.ceil(Math.abs(a1 - a0) / (Math.PI / 90)));
   return Array.from({ length: steps + 1 }, (_, i) => {
     const a = a0 + ((a1 - a0) * i) / steps;
     return [radius * Math.cos(a), radius * Math.sin(a)] as Point;
   });
 }
-const deg = (d: number) => (d * Math.PI) / 180;
+export const deg = (d: number) => (d * Math.PI) / 180;
 
 /** A spherical shell between two radii and latitudes, as a closed loop (counter-clockwise). */
 const shell = (inner: number, outer: number, lat: number): Loop => [...arc(outer, -lat, lat), ...arc(inner, lat, -lat)];

@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import { PROCESS_DELAY, VARIANTS, VIEWS, type Targets } from '../content/views';
+import { PROCESS_DELAY, VARIANTS, VIEWS, type ActId, type Targets } from '../content/views';
 import type { LayoutId } from '../geometry/profiles';
 import { prefersReducedMotion } from '../lib/motion';
 
@@ -20,6 +20,8 @@ export interface ShowState {
   layout: LayoutId;
   /** layout whose geometry is on screen; it trails `layout` while the morph sweep plays */
   builtLayout: LayoutId;
+  /** act whose scene is on screen; it trails the current view's act during the sweep between acts */
+  builtAct: ActId;
   targets: Targets;
   touring: boolean;
   /** camera move requested by the last setView */
@@ -48,18 +50,19 @@ export interface ShowState {
   startProcess: (delay?: number) => void;
   endProcess: () => void;
   setProcessStep: (step: number) => void;
-  layoutBuilt: (layout: LayoutId) => void;
+  layoutBuilt: (layout: LayoutId, act: ActId) => void;
+  setRotary: (rotary: number) => void;
   markUserMoved: () => void;
   /** start on a view without the intro, values snapped */
   startAt: (index: number) => void;
 }
 
 const wrap = (i: number, n: number) => ((i % n) + n) % n;
-const targetsOf = ({ pull, cut, spin, rim, flow, edges }: Targets): Targets => ({ pull, cut, spin, rim, flow, edges });
+const targetsOf = ({ pull, cut, spin, rim, flow, edges, rotary, path }: Targets): Targets => ({ pull, cut, spin, rim, flow, edges, rotary, path });
 /** particles only make sense when the gap is cut open and the male is turning fast */
 const flowFor = (t: Targets) => (t.cut > 0.5 && t.spin > 1 ? 1 : 0);
 
-export const INTRO_TARGETS: Targets = { pull: 2.2, cut: 0, spin: 0, rim: 0, flow: 0, edges: 0 };
+export const INTRO_TARGETS: Targets = { pull: 2.2, cut: 0, spin: 0, rim: 0, flow: 0, edges: 0, rotary: 0, path: 0 };
 
 export const useShow = create<ShowState>()((set, get) => ({
   phase: 'intro',
@@ -68,6 +71,7 @@ export const useShow = create<ShowState>()((set, get) => ({
   variantIndex: 0,
   layout: 'journal',
   builtLayout: 'journal',
+  builtAct: 'bearing',
   targets: INTRO_TARGETS,
   touring: !prefersReducedMotion,
   cameraMove: { viewIndex: 0, duration: 0, zoom: 1, run: 0 },
@@ -89,6 +93,8 @@ export const useShow = create<ShowState>()((set, get) => ({
       targets: targetsOf(view),
       cameraMove: { viewIndex, duration, zoom: 1, run: s.cameraMove.run + 1 },
       userMoved: false,
+      // with reduced motion there is no sweep between acts either
+      ...(prefersReducedMotion ? { builtAct: view.act } : {}),
     });
     if (prev.steps && !view.steps) get().endProcess();
     if (!view.layouts && s.layout !== 'journal') get().setVariant(0);
@@ -118,22 +124,24 @@ export const useShow = create<ShowState>()((set, get) => ({
   },
 
   toggleSeparate() {
-    const { targets, builtLayout } = get();
+    const { targets, builtLayout, viewIndex } = get();
     get().stopTour();
-    const pull = Math.abs(targets.pull) > 0.5 ? 0 : (VARIANTS.find((v) => v.id === builtLayout)?.separate ?? 1.7);
+    // drilling: an exploded view along the tool; bearing: the female slides off the way its layout allows
+    const apart = VIEWS[viewIndex].act === 'drilling' ? 1.2 : (VARIANTS.find((v) => v.id === builtLayout)?.separate ?? 1.7);
+    const pull = Math.abs(targets.pull) > 0.5 ? 0 : apart;
     set({ targets: { ...targets, pull } });
   },
   toggleSection() {
-    const { targets } = get();
+    const { targets, viewIndex } = get();
     get().stopTour();
     const t = { ...targets, cut: targets.cut > 0.5 ? 0 : 1 };
-    set({ targets: { ...t, flow: flowFor(t) } });
+    set({ targets: { ...t, flow: VIEWS[viewIndex].act === 'drilling' ? t.flow : flowFor(t) } });
   },
   toggleSpin() {
-    const { targets } = get();
+    const { targets, viewIndex } = get();
     get().stopTour();
     const t = { ...targets, spin: targets.spin > 1 ? 0.25 : 3.0 };
-    set({ targets: { ...t, flow: flowFor(t) } });
+    set({ targets: { ...t, flow: VIEWS[viewIndex].act === 'drilling' ? t.flow : flowFor(t) } });
   },
 
   startTour: () => set({ touring: true }),
@@ -149,6 +157,7 @@ export const useShow = create<ShowState>()((set, get) => ({
       variantIndex: 0,
       layout: 'journal',
       builtLayout: 'journal',
+      builtAct: 'bearing',
       targets: INTRO_TARGETS,
       snapRun: s.snapRun + 1,
     }));
@@ -159,12 +168,13 @@ export const useShow = create<ShowState>()((set, get) => ({
   endProcess: () => set({ process: { run: 0, delay: 0 }, processStep: -1 }),
   setProcessStep: (processStep) => { if (get().processStep !== processStep) set({ processStep }); },
 
-  layoutBuilt: (builtLayout) => set({ builtLayout }),
+  layoutBuilt: (builtLayout, builtAct) => set({ builtLayout, builtAct }),
+  setRotary: (rotary) => set((s) => ({ targets: { ...s.targets, rotary } })),
   markUserMoved: () => { if (!get().userMoved || get().touring) set({ userMoved: true, touring: false }); },
 
   startAt(index) {
     get().setView(index, { duration: 0 });
-    set((s) => ({ snapRun: s.snapRun + 1, touring: s.touring && index === 0 }));
+    set((s) => ({ snapRun: s.snapRun + 1, touring: s.touring && index === 0, builtAct: VIEWS[s.viewIndex].act, builtLayout: s.layout }));
   },
 }));
 

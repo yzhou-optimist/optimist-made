@@ -11,7 +11,7 @@ export const ACCENT = 0x9fd4ff;
 const KIND = { steel: 0, matrix: 1, tiles: 2 } as const;
 type Kind = keyof typeof KIND;
 
-interface SolidSpec {
+export interface SolidSpec {
   kind: Kind;
   color: number;
   metalness: number;
@@ -40,7 +40,7 @@ const glsl = (x: number, digits = 4) => x.toFixed(digits);
  * - build sequence: tiles drop in, the matrix fills up to a front, ground surfaces go from matte to polished
  * - fresnel rim in the accent colour on carbide
  */
-function createSolidMaterial(spec: SolidSpec, process: ProcessUniforms): MeshPhysicalMaterial {
+export function createSolidMaterial(spec: SolidSpec, process: ProcessUniforms = FINISHED): MeshPhysicalMaterial {
   const m = new MeshPhysicalMaterial({
     color: spec.color, metalness: spec.metalness, roughness: spec.roughness,
     clearcoat: spec.clearcoat ?? 0, clearcoatRoughness: 0.25, side: DoubleSide, envMapIntensity: spec.envMapIntensity ?? 1,
@@ -121,7 +121,8 @@ if (uKind == 2.0) {
   float d = min(abs(dot(uCut0.xyz, vC) + uCut0.w), abs(dot(uCut1.xyz, vC) + uCut1.w));
   if (!gl_FrontFacing && d > ${glsl(TILE_CIRCUMRADIUS * 1.02)}) discard;
 }
-float fillF = mix(-1.05, 1.05, uFill), grindF = mix(-1.05, 1.05, uGrind);
+// fronts sweep along the part during the build sequence; once finished they move out of the way entirely
+float fillF = uFill >= 1.0 ? 1e6 : mix(-1.05, 1.05, uFill), grindF = uGrind >= 1.0 ? 1e6 : mix(-1.05, 1.05, uGrind);
 if (uKind == 1.0 && vAx > fillF) discard; // matrix not infiltrated yet
 if (uKind == 1.0 && uGroove > 0.5 && abs(length(vLoc.xz) - uRout) < 0.0015) {
   float g = fract(atan(vLoc.z, vLoc.x) / 6.2831853 * ${glsl(GROOVES.count, 1)} + vAx * ${glsl(GROOVES.helix, 2)});
@@ -152,12 +153,12 @@ if (!gl_FrontFacing) {
 }
 `;
 
-const STEEL = { kind: 'steel', color: 0xb9bec5, metalness: 1, roughness: 0.3, capColor: 0x5d636a, hatch: 9 } as const;
-const MATRIX = { kind: 'matrix', color: 0x8e8a84, metalness: 0.9, roughness: 0.4, capColor: 0x6f6b66, hatch: 4, hatchDirection: -1, polygonOffset: 1 } as const;
-const TILES = { kind: 'tiles', color: 0x3a3d42, metalness: 0.75, roughness: 0.13, clearcoat: 0.5, capColor: 0x24272b, hatch: 0, envMapIntensity: 1.25 } as const;
+export const STEEL = { kind: 'steel', color: 0xb9bec5, metalness: 1, roughness: 0.3, capColor: 0x5d636a, hatch: 9 } as const;
+export const MATRIX = { kind: 'matrix', color: 0x8e8a84, metalness: 0.9, roughness: 0.4, capColor: 0x6f6b66, hatch: 4, hatchDirection: -1, polygonOffset: 1 } as const;
+export const TILES = { kind: 'tiles', color: 0x3a3d42, metalness: 0.75, roughness: 0.13, clearcoat: 0.5, capColor: 0x24272b, hatch: 0, envMapIntensity: 1.25 } as const;
 
 /** Outlines that draw in ahead of the solids during the intro. */
-function createEdgeMaterial(): ShaderMaterial {
+export function createEdgeMaterial(): ShaderMaterial {
   return new ShaderMaterial({
     uniforms: { uReveal: runtime.edgeReveal, uOp: runtime.edgeOpacity, uCol: { value: new Color(0xe6edf5) } },
     vertexShader: /* glsl */ `
@@ -204,3 +205,22 @@ export function createMaterials() {
   };
 }
 export type Materials = ReturnType<typeof createMaterials>;
+
+/** Extra materials for the drilling motor. Same shader family, so section caps and reveals work the same way. */
+export function createDrillMaterials() {
+  return {
+    housing: createSolidMaterial(STEEL),
+    darkSteel: createSolidMaterial({ ...STEEL, color: 0x8d939b, roughness: 0.38, capColor: 0x4c5258 }),
+    chrome: createSolidMaterial({ ...STEEL, color: 0xdfe4ea, roughness: 0.1, capColor: 0x6a7077, hatch: 6 }),
+    liner: createSolidMaterial({ kind: 'steel', color: 0x24262a, metalness: 0.05, roughness: 0.62, capColor: 0x2b3844, hatch: 3, hatchDirection: -1 }),
+    bitBody: createSolidMaterial({ kind: 'steel', color: 0x5d6168, metalness: 0.85, roughness: 0.42, capColor: 0x3d4046, hatch: 5 }),
+    blade: createSolidMaterial({ kind: 'steel', color: 0x767b82, metalness: 0.9, roughness: 0.3, capColor: 0x464a50, hatch: 5 }),
+    /** polycrystalline diamond cutters: dark, glassy, catch the accent */
+    cutter: createSolidMaterial({ kind: 'matrix', color: 0x1d2024, metalness: 0.6, roughness: 0.08, clearcoat: 1, capColor: 0x15171a, hatch: 0, envMapIntensity: 1.6 }),
+    matrix: createSolidMaterial(MATRIX),
+    tiles: createSolidMaterial(TILES),
+    edges: createEdgeMaterial(),
+    glow: new MeshBasicMaterial({ color: ACCENT, transparent: true, opacity: 0.85, blending: AdditiveBlending, depthWrite: false }),
+  };
+}
+export type DrillMaterials = ReturnType<typeof createDrillMaterials>;

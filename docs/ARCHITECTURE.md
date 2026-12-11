@@ -42,6 +42,25 @@ value, which makes them easy to test and to tune.
   (`geometry/tiles.ts`). All tiles of a part are one `InstancedMesh`: hundreds of tiles, one draw call. Tests check
   that no two tiles overlap and that each tile's face sits exactly on the running surface.
 
+## The drilling motor
+
+- **Two acts, one stage.** Each view names its act. When the act changes, `Director` plays the same sweep it uses
+  between layouts, and `Stage` swaps `<Bearing />` for `<Drill />` behind the sheet. Labels pin to named nodes
+  (`male`, `female`, `lower`, `upper`) that each scene registers in `runtime.nodes`.
+- **Not every part is a lathe.** `geometry/mesh.ts` is a tiny triangle-mesh toolkit (loft, sweep, merge, signed volume)
+  for the bit blades, the stabilizer and the helical motor parts. Every closed mesh is checked to face outward,
+  because the section-cap shader paints back faces as cut faces.
+- **The stator is computed, not drawn.** The rotor has 6 lobes. It spins by θ while its axis circles the stator axis at
+  -6θ. `motor.ts` traces where the rotor goes over a full turn and takes the outer envelope as the stator cavity,
+  which comes out with 7 lobes. The two helices have pitches in the ratio 7 : 6, so every slice fits. Tests check
+  the rotor never leaves the stator and touches it.
+- **Frames.** The tool is a nest of groups: roll (the whole tool turning while rotating) > mandrel (turning with the
+  bit) and housing (still) > bend > rotor (spinning and orbiting). The shaft through the bend is placed every frame
+  between a ball in the mandrel and a ball under the wobbling rotor.
+- **Steering** (`animation/steer.ts`). Sliding, the bend points one way (the toolface) and the path ahead is an arc;
+  rotating, the curvature fades to zero. The path, the rings around it and the mud are line and point buffers
+  rewritten on the CPU each frame from those pure functions.
+
 ## Shaders
 
 `scene/materials.ts` extends three.js's standard physical material with `onBeforeCompile`, which splices extra GLSL

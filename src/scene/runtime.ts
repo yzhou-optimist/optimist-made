@@ -1,5 +1,5 @@
 import { Plane, Vector3, Vector4, type Object3D } from 'three';
-import type { Targets } from '../content/views';
+import type { NodeName, Targets } from '../content/views';
 import { INTRO_TARGETS } from '../state/store';
 
 /**
@@ -14,6 +14,9 @@ export const runtime = {
   state: { ...INTRO_TARGETS } as Targets,
   /** slow sway of the whole model, radians */
   drift: 0,
+  /** drilling act: how far the bit has turned, and how far the whole tool has rolled, radians */
+  turn: 0,
+  roll: 0,
 
   /** world x beyond which solids are hidden (scan-sheet reveal); 99 = everything visible */
   reveal: { value: 99 } as Uniform<number>,
@@ -36,7 +39,7 @@ export const runtime = {
     uGroove: { value: 0 } as Uniform<number>,
   },
 
-  sheet: { x: 0, opacity: 0 },
+  sheet: { x: 0, opacity: 0, scale: 1 },
   grid: { opacity: 0 },
   grind: { y: 0, opacity: 0 },
   /** camera move is this far along, 0..1 (labels wait until it is nearly done) */
@@ -44,10 +47,10 @@ export const runtime = {
   /** a layout morph is playing (labels hide) */
   morphing: false,
 
-  /** scene nodes the label projector needs */
-  nodes: { male: null as Object3D | null, female: null as Object3D | null },
+  /** scene nodes labels can be pinned to; each scene registers its own */
+  nodes: {} as Partial<Record<NodeName, Object3D>>,
   /** label DOM nodes, registered by src/ui/Labels.tsx, positioned by src/scene/LabelProjector.tsx */
-  labels: [] as { el: HTMLElement; side: 'male' | 'female'; at: Vector3; born: number }[],
+  labels: [] as { el: HTMLElement; on: NodeName; at: Vector3; born: number }[],
 };
 
 export type ProcessUniforms = typeof runtime.process;

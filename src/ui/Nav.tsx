@@ -1,4 +1,4 @@
-import { VIEWS } from '../content/views';
+import { VIEWS, viewsOf } from '../content/views';
 import { useShow } from '../state/store';
 
 /** Previous / dots / next, plus play-pause for the guided tour. */
@@ -15,7 +15,7 @@ export function Nav() {
     <nav className="views">
       <button aria-label="Previous view" onClick={prev}>←</button>
       <div className="dots">
-        {VIEWS.map((v, i) => (
+        {viewsOf(VIEWS[viewIndex].act).map(({ view: v, index: i }) => (
           <button key={v.id} aria-label={v.title} title={v.title} aria-current={i === viewIndex}
             onClick={() => { stopTour(); setView(i); }} />
         ))}

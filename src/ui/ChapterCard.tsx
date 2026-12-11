@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { VARIANTS, VIEWS } from '../content/views';
+import { VARIANTS, VIEWS, viewsOf } from '../content/views';
 import { prefersReducedMotion } from '../lib/motion';
 import { useShow } from '../state/store';
 
@@ -26,12 +26,16 @@ export function ChapterCard() {
   }, [phase, viewIndex, viewRun]);
 
   const view = VIEWS[shown.index];
+  // numbered within its act
+  const act = viewsOf(view.act);
+  const position = act.findIndex((v) => v.index === shown.index);
   return (
     <section className={`card${out ? ' out' : ''}`} aria-live="polite">
-      <span className="index">{pad(shown.index + 1)} / {pad(VIEWS.length)}</span>
+      <span className="index">{pad(position + 1)} / {pad(act.length)}</span>
       <h1>{view.title}</h1>
       {view.steps && <ProcessSteps steps={view.steps} />}
       {view.layouts && <LayoutPicker />}
+      {view.steer && <SteerPicker />}
     </section>
   );
 }
@@ -45,6 +49,18 @@ function ProcessSteps({ steps }: { steps: string[] }) {
       {steps.map((label, i) => (
         <button key={label} tabIndex={-1} aria-pressed={i === step} onClick={() => startProcess()}>{label}</button>
       ))}
+    </div>
+  );
+}
+
+/** Sliding (only the motor turns the bit) or rotating (the whole tool turns). */
+function SteerPicker() {
+  const rotary = useShow((s) => s.targets.rotary);
+  const pick = (r: number) => { useShow.getState().stopTour(); useShow.getState().setRotary(r); };
+  return (
+    <div className="chips">
+      <button aria-pressed={rotary < 0.5} onClick={() => pick(0)}>Slide</button>
+      <button aria-pressed={rotary >= 0.5} onClick={() => pick(1)}>Rotate</button>
     </div>
   );
 }

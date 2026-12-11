@@ -50,6 +50,7 @@ void main() {
   useFrame(() => {
     material.uniforms.uOp.value = runtime.sheet.opacity;
     ref.current!.position.x = runtime.sheet.x;
+    ref.current!.scale.setScalar(runtime.sheet.scale);
     ref.current!.visible = runtime.sheet.opacity > 0.001;
   });
   return (
@@ -59,10 +60,10 @@ void main() {
   );
 }
 
-export function Backdrop() {
+export function Backdrop({ grid = true }: { grid?: boolean }) {
   return (
     <>
-      <Grid />
+      {grid && <Grid />}
       <ScanSheet />
     </>
   );

@@ -61,6 +61,28 @@ describe('show store', () => {
     expect(useShow.getState().targets.flow).toBe(1);
   });
 
+  it('keeps the bearing scene on screen until the sweep to the drilling act swaps it', () => {
+    useShow.getState().setView(index('steer'));
+    let s = useShow.getState();
+    expect(s.builtAct).toBe('bearing');
+    expect(s.targets.path).toBe(1);
+    s.layoutBuilt(s.layout, 'drilling');
+    expect(useShow.getState().builtAct).toBe('drilling');
+  });
+
+  it('slides or rotates on the steer view, and separates the drilling motor its own way', () => {
+    useShow.getState().setView(index('steer'));
+    useShow.getState().setRotary(1);
+    expect(useShow.getState().targets.rotary).toBe(1);
+    useShow.getState().toggleSeparate();
+    expect(useShow.getState().targets.pull).toBe(1.2);
+  });
+
+  it('starts straight on a drilling view from a link', () => {
+    useShow.getState().startAt(index('bit'));
+    expect(useShow.getState().builtAct).toBe('drilling');
+  });
+
   it('stops the tour when the visitor takes over', () => {
     useShow.getState().startTour();
     useShow.getState().next();

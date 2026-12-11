@@ -4,6 +4,7 @@ import {
 } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { TILE, TILE_CIRCUMRADIUS } from '../geometry/dimensions';
+import type { MeshData } from '../geometry/mesh';
 import { buildLayout, type LayoutId, type Loop } from '../geometry/profiles';
 import type { TilePlacement } from '../geometry/tiles';
 
@@ -61,7 +62,7 @@ export function rings(loop: Loop): BufferGeometry {
   return g;
 }
 
-const mergeAll = (loops: Loop[], fn: (l: Loop) => BufferGeometry) => {
+export const mergeAll = (loops: Loop[], fn: (l: Loop) => BufferGeometry) => {
   const parts = loops.map(fn);
   const merged = mergeGeometries(parts);
   parts.forEach((p) => p.dispose());
@@ -89,6 +90,27 @@ export function createTileMesh(tiles: TilePlacement[], material: Material, rando
   });
   geometry.setAttribute('aOrder', new InstancedBufferAttribute(order, 1));
   mesh.frustumCulled = false; // tiles move in the vertex shader, so three.js cannot know their bounds
+  return mesh;
+}
+
+/** A plain triangle mesh as three.js geometry. `flat` gives hard edges (blades), otherwise shading is smooth. */
+export function toGeometry(m: MeshData, flat = false): BufferGeometry {
+  let g = new BufferGeometry();
+  g.setAttribute('position', new Float32BufferAttribute(m.positions, 3));
+  g.setIndex(m.indices);
+  if (flat) { const f = g.toNonIndexed(); g.dispose(); g = f; }
+  g.computeVertexNormals();
+  return g;
+}
+
+/** Any repeated part (cutters, nozzles) as one InstancedMesh, oriented like tiles: local Y along `normal`. */
+export function createInstances(items: TilePlacement[], shape: BufferGeometry, material: Material): InstancedMesh {
+  const mesh = new InstancedMesh(shape, material, items.length);
+  const m = new Matrix4(), t = new Vector3(), n = new Vector3(), z = new Vector3(), p = new Vector3();
+  items.forEach((it, i) => {
+    t.fromArray(it.tangent); n.fromArray(it.normal); z.crossVectors(t, n);
+    mesh.setMatrixAt(i, m.makeBasis(t, n, z).setPosition(p.fromArray(it.position)));
+  });
   return mesh;
 }
 
