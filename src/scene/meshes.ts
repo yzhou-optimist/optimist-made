@@ -104,6 +104,15 @@ export function createLayoutGeometry(id: LayoutId) {
     femaleEdges: mergeAll(l.femaleBody, rings),
     femaleMatrix: mergeAll(l.femaleMatrix, revolve),
     femaleTiles: l.femaleTiles,
+    orbits: (l.orbits ?? []).map((o) => ({
+      body: mergeAll(o.body, revolve),
+      edges: mergeAll(o.body, rings),
+      matrix: mergeAll(o.matrix, revolve),
+      tiles: o.tiles,
+      axis: o.axis,
+      tilt: o.tilt,
+      rate: o.rate,
+    })),
     grooveFloor: l.grooveFloor
       ? new CylinderGeometry(l.grooveFloor.radius, l.grooveFloor.radius, l.grooveFloor.y1 - l.grooveFloor.y0, SEGMENTS, 1, true)
       : null,
@@ -113,4 +122,5 @@ export type LayoutGeometry = ReturnType<typeof createLayoutGeometry>;
 
 export function disposeLayoutGeometry(g: LayoutGeometry) {
   for (const v of Object.values(g)) if (v instanceof BufferGeometry) v.dispose();
+  for (const o of g.orbits) [o.body, o.edges, o.matrix].forEach((x) => x.dispose());
 }

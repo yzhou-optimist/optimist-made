@@ -16,7 +16,7 @@ All geometry is generated in code from made-up numbers.
 | Build | `#infiltrated` | Tiles drop in, the matrix fills, a grinding pass |
 | Section | `#section` | Quarter section with hatched cut faces, like a drawing |
 | Running | `#running` | Inner part spins, particles run through the gap |
-| Layouts | `#layouts` | Morphs between journal, radial + thrust, grooved, stacked, nested (three interleaved gaps) and spherical (tiled ball in a tiled cup) |
+| Layouts | `#layouts` | Morphs between journal, radial + thrust, grooved, stacked, nested (three interleaved gaps), spherical (tiled ball in a tiled cup) and gyro (concentric tiled spheres, each tumbling on its own axis) |
 
 Controls: drag to orbit, scroll to zoom, arrow keys or the dots to change view, Separate / Section / Spin in the header.
 

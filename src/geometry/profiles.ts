@@ -6,7 +6,7 @@ export type Point = [r: number, y: number];
 /** A closed cross-section, counter-clockwise in (r, y). Revolving it around the axis gives a solid. */
 export type Loop = Point[];
 
-export type LayoutId = 'journal' | 'thrust' | 'grooved' | 'stack' | 'nested' | 'spherical';
+export type LayoutId = 'journal' | 'thrust' | 'grooved' | 'stack' | 'nested' | 'spherical' | 'gyro';
 
 /** Everything needed to draw one bearing layout. */
 export interface Layout {
@@ -18,6 +18,23 @@ export interface Layout {
   femaleTiles: TilePlacement[];
   /** floor of the flush grooves, if this layout has them */
   grooveFloor?: { radius: number; y0: number; y1: number };
+  /** parts that tumble on their own axis instead of riding with the male or the female */
+  orbits?: Orbit[];
+}
+
+type Euler = [x: number, y: number, z: number];
+
+/**
+ * A free part. It turns about an axis set by `axis` (Euler angles) at `rate` times the spin, and its own poles are
+ * tipped away from that axis by `tilt`, so it visibly tumbles instead of just spinning in place.
+ */
+export interface Orbit {
+  body: Loop[];
+  matrix: Loop[];
+  tiles: TilePlacement[];
+  axis: Euler;
+  tilt: Euler;
+  rate: number;
 }
 
 /** Shoelace area in (r, y). Positive means counter-clockwise, which gives outward-facing surfaces. */
@@ -123,6 +140,49 @@ function arc(radius: number, a0: number, a1: number): Point[] {
 }
 const deg = (d: number) => (d * Math.PI) / 180;
 
+/** A spherical shell between two radii and latitudes, as a closed loop (counter-clockwise). */
+const shell = (inner: number, outer: number, lat: number): Loop => [...arc(outer, -lat, lat), ...arc(inner, lat, -lat)];
+
+/**
+ * Female cup below the equator of a sphere of radius `bore`: a tiled spherical seat in a round housing.
+ * Open at the top, so it can slide off toward -Y.
+ */
+function addCup(l: Layout, bore: number, od: number, seatDeg: number) {
+  const Rf = bore + 0.034, ch = D.chamfer, end = deg(-seatDeg - 6), seat = deg(-seatDeg), top = 0;
+  const yEnd = bore * Math.sin(end);
+  l.femaleBody.push([
+    [bore * Math.cos(end), yEnd - 0.06], [od - ch, yEnd - 0.06], [od, yEnd - 0.06 + ch], [od, top - ch], [od - ch, top],
+    [Rf, top], ...arc(Rf, top, seat), ...arc(bore, seat, end), [bore * Math.cos(end), yEnd],
+  ]);
+  l.femaleMatrix.push([...arc(Rf, seat, top), ...arc(bore, top, seat)]);
+  l.femaleTiles.push(...sphereTiles(bore, seat, top, -1));
+}
+
+/**
+ * Gyro: a tiled core ball, two tiled spherical shells and a tiled cup, all concentric.
+ * Concentric spheres can turn about any axis without touching, so each shell tumbles on its own tilted axis
+ * while carbide always faces carbide across every gap.
+ */
+function addGyro(l: Layout) {
+  const t = D.maleOD - D.malePocket, g = D.gap, band = deg(70), lat = deg(80);
+  const core = 0.34, a = [core + g, 0.52] as const, b = [0.52 + g, 0.7] as const, cup = 0.7 + g;
+  // core ball with an axle hole, riding on the male
+  const coreLat = deg(72);
+  l.maleBody.push([...arc(core - t, -coreLat, coreLat), [0.08, (core - t) * Math.sin(coreLat)], [0.08, -(core - t) * Math.sin(coreLat)]]);
+  l.maleMatrix.push(shell(core - t, core, coreLat));
+  l.maleTiles.push(...sphereTiles(core, -band + deg(4), band - deg(4), 1));
+  const orbit = ([inner, outer]: readonly [number, number], axis: Euler, tilt: Euler, rate: number): Orbit => ({
+    body: [shell(inner + t, outer - t, lat)],
+    matrix: [shell(inner, inner + t, lat), shell(outer - t, outer, lat)],
+    tiles: [...sphereTiles(inner, -band - deg(6), band + deg(6), -1), ...sphereTiles(outer, -band - deg(6), band + deg(6), 1)],
+    axis,
+    tilt,
+    rate,
+  });
+  l.orbits = [orbit(a, [0, 0, 0.5], [1.25, 0, 0], 1.6), orbit(b, [0.6, 0, 0], [0, 0, -1.1], -1.1)];
+  addCup(l, cup, 0.9, 46);
+}
+
 /** A tiled ball on a shaft, turning in a tiled cup below its equator. The cup slides off toward -Y. */
 function addSpherical(l: Layout) {
   const t = D.maleOD - D.malePocket, R = 0.56, Rp = R - t, Rb = R + D.gap, Rf = Rb + 0.034;
@@ -168,6 +228,9 @@ export function buildLayout(id: LayoutId): Layout {
       break;
     case 'spherical':
       addSpherical(l);
+      break;
+    case 'gyro':
+      addGyro(l);
       break;
   }
   return l;

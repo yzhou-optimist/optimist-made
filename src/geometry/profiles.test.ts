@@ -2,11 +2,11 @@ import { describe, expect, it } from 'vitest';
 import { D, FEMALE_BORE, TILE } from './dimensions';
 import { buildLayout, signedArea, type LayoutId } from './profiles';
 
-const LAYOUTS: LayoutId[] = ['journal', 'thrust', 'grooved', 'stack', 'nested', 'spherical'];
+const LAYOUTS: LayoutId[] = ['journal', 'thrust', 'grooved', 'stack', 'nested', 'spherical', 'gyro'];
 
 describe.each(LAYOUTS)('layout %s', (id) => {
   const l = buildLayout(id);
-  const loops = [...l.maleBody, ...l.femaleBody, ...l.maleMatrix, ...l.femaleMatrix];
+  const loops = [...l.maleBody, ...l.femaleBody, ...l.maleMatrix, ...l.femaleMatrix, ...(l.orbits ?? []).flatMap((o) => [...o.body, ...o.matrix])];
 
   it('draws every cross-section counter-clockwise, so surfaces face outward', () => {
     for (const loop of loops) expect(signedArea(loop)).toBeGreaterThan(0);
@@ -21,7 +21,7 @@ describe.each(LAYOUTS)('layout %s', (id) => {
     expect(l.femaleTiles.length).toBeGreaterThan(0);
   });
 
-  it.skipIf(id === 'spherical')('leaves a running gap between male and female', () => {
+  it.skipIf(id === 'spherical' || id === 'gyro')('leaves a running gap between male and female', () => {
     const maleMax = Math.max(...l.maleMatrix.flatMap((loop) => loop.map(([r]) => r)).filter((r) => r <= D.maleOD));
     const femaleMin = Math.min(...l.femaleMatrix.flatMap((loop) => loop.map(([r]) => r)));
     expect(femaleMin - maleMax).toBeCloseTo(FEMALE_BORE - D.maleOD, 9);
@@ -53,6 +53,19 @@ describe('layout differences', () => {
     const ball = Math.max(...l.maleTiles.map((t) => Math.hypot(...t.position)));
     const cup = Math.min(...l.femaleTiles.map((t) => Math.hypot(...t.position)));
     expect(cup - ball).toBeGreaterThan(D.gap);
+  });
+
+  it('the gyro nests every sphere one running gap inside the next, so each can turn on any axis', () => {
+    const l = buildLayout('gyro');
+    const face = (t: { position: number[]; normal: number[] }) => {
+      const r = Math.hypot(...t.position);
+      const out = t.normal[0] * t.position[0] + t.normal[1] * t.position[1] + t.normal[2] * t.position[2] > 0;
+      return r + (out ? 1 : -1) * (TILE.thickness / 2);
+    };
+    const radii = [...new Set([...l.maleTiles, ...l.femaleTiles, ...l.orbits!.flatMap((o) => o.tiles)].map((t) => face(t).toFixed(4)))]
+      .map(Number).sort((a, b) => a - b);
+    expect(radii).toHaveLength(6);
+    for (let i = 0; i < radii.length; i += 2) expect(radii[i + 1] - radii[i]).toBeCloseTo(D.gap, 6);
   });
 
   it('the thrust layout adds tiles on the shoulder faces', () => {

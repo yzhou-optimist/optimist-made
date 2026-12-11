@@ -21,6 +21,7 @@ export function Bearing() {
     () => ({ male: createTileMesh(geo.maleTiles, materials.maleTiles), female: createTileMesh(geo.femaleTiles, materials.femaleTiles) }),
     [geo, materials],
   );
+  const orbitTiles = useMemo(() => geo.orbits.map((o) => createTileMesh(o.tiles, materials.femaleTiles)), [geo, materials]);
   const grindRing = useMemo(() => new TorusGeometry(D.maleOD + 0.004, 0.005, 8, 160), []);
 
   useEffect(() => () => {
@@ -28,12 +29,14 @@ export function Bearing() {
     tiles.male.geometry.dispose();
     tiles.female.geometry.dispose();
   }, [geo, tiles]);
+  useEffect(() => () => orbitTiles.forEach((m) => m.geometry.dispose()), [orbitTiles]);
   useEffect(() => () => { Object.values(materials).forEach((m) => m.dispose()); grindRing.dispose(); }, [materials, grindRing]);
 
   const root = useRef<Group>(null);
   const male = useRef<Group>(null);
   const female = useRef<Group>(null);
   const ring = useRef<Mesh>(null);
+  const spinners = useRef<(Group | null)[]>([]);
 
   useEffect(() => {
     runtime.nodes.male = male.current;
@@ -45,7 +48,10 @@ export function Bearing() {
     const s = runtime.state;
     root.current!.rotation.y = runtime.drift;
     female.current!.position.y = s.pull;
-    male.current!.rotation.y += s.spin * Math.min(delta, 0.05);
+    const dt = Math.min(delta, 0.05);
+    male.current!.rotation.y += s.spin * dt;
+    // free parts keep tumbling slowly even when nothing spins
+    geo.orbits.forEach((o, i) => { const g = spinners.current[i]; if (g) g.rotation.y += (0.25 + s.spin) * o.rate * dt; });
     ring.current!.position.y = runtime.grind.y;
     materials.grind.opacity = runtime.grind.opacity;
   });
@@ -67,6 +73,18 @@ export function Bearing() {
           <mesh geometry={geo.femaleMatrix} material={materials.femaleMatrix} />
           <primitive object={tiles.female} />
         </group>
+        {geo.orbits.map((o, i) => (
+          <group key={i} rotation={o.axis}>
+            <group ref={(el) => { spinners.current[i] = el; }}>
+              <group rotation={o.tilt}>
+                <mesh geometry={o.body} material={materials.femaleSteel} />
+                <lineSegments geometry={o.edges} material={materials.edges} frustumCulled={false} />
+                <mesh geometry={o.matrix} material={materials.femaleMatrix} />
+                <primitive object={orbitTiles[i]} />
+              </group>
+            </group>
+          </group>
+        ))}
         <Flow />
       </group>
     </group>

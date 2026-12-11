@@ -106,7 +106,7 @@ export const VIEWS: View[] = [
     id: 'layouts',
     title: 'Layouts',
     camera: [-1.8, 1.15, 2.75], target: [0.2, -0.02, 0],
-    pull: 0, cut: 1, spin: 0.4, rim: 0.3, flow: 0, edges: 0.12, layouts: true, hold: 22000,
+    pull: 0, cut: 1, spin: 0.4, rim: 0.3, flow: 0, edges: 0.12, layouts: true, hold: 26000,
     labels: [],
   },
 ];
@@ -118,6 +118,7 @@ export const VARIANTS: Variant[] = [
   { id: 'stack', name: 'Stacked', pull: 0, cut: 1, separate: 1.7 },
   { id: 'nested', name: 'Nested', pull: -0.42, cut: 1, separate: -1.9, zoom: 1.6 },
   { id: 'spherical', name: 'Spherical', pull: -0.5, cut: 1, separate: -1.4, zoom: 1.15 },
+  { id: 'gyro', name: 'Gyro', pull: 0, cut: 1, separate: -1.7, zoom: 1.45 },
 ];
 
 /** Default time on a view during the tour, and between layouts on the layouts view. ms */
