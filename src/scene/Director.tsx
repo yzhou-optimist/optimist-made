@@ -170,6 +170,8 @@ export function Director() {
 
     // ---- quarter section: the planes start far outside the part and close in on the axis
     const offset = (1 - smoothstep(Math.max(runtime.state.cut, 0.0001))) * 2.2;
+    const walls = runtime.state.cut > 0.002;
+    for (const m of runtime.tileWalls) m.visible = walls;
     c.rootMatrix.makeRotationY(runtime.drift);
     CUT_BASE.forEach((base, i) => {
       const plane = runtime.cutPlanes[i];

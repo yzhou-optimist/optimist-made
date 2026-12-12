@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { buildBall, buildBit, buildLowerHousing, buildMandrel, buildRotor, buildUpperHousing, DRILL } from './drill';
 import { signedVolume, sweep } from './mesh';
 import { signedArea } from './profiles';
+import type { Tile } from './tiles';
 
 describe('drilling motor design', () => {
   const solids = { mandrel: buildMandrel(), housing: buildLowerHousing(), ball: buildBall(), rotor: buildRotor() };
@@ -15,8 +16,14 @@ describe('drilling motor design', () => {
   });
 
   it('carbide faces carbide: every tiled face on the turning side has a partner on the fixed side', () => {
-    const turning = solids.mandrel.tiles.length, fixed = solids.housing.tiles.length;
-    expect(turning).toBeGreaterThan(1000);
+    // compare carbide area rather than tile counts: small surfaces carry smaller tiles
+    const faceArea = (tiles: Tile[]) => tiles.reduce((sum, t) => {
+      const n = [0, 0, 0], c = t.corners;
+      c.forEach((p, i) => { const q = c[(i + 1) % c.length]; n[0] += (p[1] - q[1]) * (p[2] + q[2]); n[1] += (p[2] - q[2]) * (p[0] + q[0]); n[2] += (p[0] - q[0]) * (p[1] + q[1]); });
+      return sum + Math.hypot(...n) / 2;
+    }, 0);
+    const turning = faceArea(solids.mandrel.tiles), fixed = faceArea(solids.housing.tiles);
+    expect(solids.mandrel.tiles.length).toBeGreaterThan(1000);
     expect(Math.abs(turning - fixed) / turning).toBeLessThan(0.1);
   });
 

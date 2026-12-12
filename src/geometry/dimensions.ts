@@ -21,12 +21,16 @@ export const D = {
 /** female running surface (the bore) */
 export const FEMALE_BORE = D.maleOD + D.gap;
 
-/** Hexagonal carbide tile: width across flats, gap between tiles, thickness. Generic, not a production layout. */
-export const TILE = { flat: 0.04, gap: 0.0065, thickness: 0.021 } as const;
-export const TILE_CIRCUMRADIUS = TILE.flat / Math.sqrt(3);
-export const TILE_PITCH = TILE.flat + TILE.gap;
-/** distance between tile rows in a hexagonal packing */
-export const TILE_ROW = (TILE_PITCH * Math.sqrt(3)) / 2;
+/** Penrose rhomb carbide tiles: edge length, gap between tiles, thickness. Generic, not a production layout. */
+export const TILE = {
+  edge: 0.05,
+  gap: 0.006,
+  thickness: 0.021,
+  /** most a flat tile's corner may stand above a curved running surface (under half the running gap) */
+  proud: 0.0019,
+} as const;
+/** farthest a tile corner can be from the tile's centre (half the long diagonal of a thin rhomb, with room for curved charts) */
+export const TILE_REACH = TILE.edge * 1.1;
 
 /** Helical flush grooves: how many, how fast they wind along the axis, and the fraction of the turn they take. */
 export const GROOVES = { count: 6, helix: 0.9, width: 0.2 } as const;

@@ -12,7 +12,7 @@ import { D } from './dimensions';
 import { add, dot, normalize, polar, scale, sweep, tangential, type MeshData, type V3 } from './mesh';
 import { linerMesh, rotorMesh } from './motor';
 import { arc, box, deg, type Loop, type Point } from './profiles';
-import { cylinderTiles, faceTiles, sphereTiles, type TilePlacement } from './tiles';
+import { cylinderTiles, faceTiles, mirrorTiles, moveTiles, sphereTiles, type Tile, type TilePlacement } from './tiles';
 
 const GAP = D.gap;
 /** depth of the infiltrated layer under every tiled face */
@@ -36,7 +36,7 @@ export const DRILL = {
 export interface Solid {
   body: Loop[];
   matrix: Loop[];
-  tiles: TilePlacement[];
+  tiles: Tile[];
 }
 const solid = (): Solid => ({ body: [], matrix: [], tiles: [] });
 
@@ -173,7 +173,7 @@ function socket(s: Solid, c: number) {
   const at = (radius: number, a0: number, a1: number) => arc(radius, a0, a1).map(([r, y]): Point => [r, y + c]);
   s.body.push([[m, c], [od, c], [od, c + depth], [1e-4, c + depth], [1e-4, c + b], ...at(b, deg(90), top).slice(1), ...at(m, top, 0)]);
   s.matrix.push([...at(m, 0, top), ...at(b, top, 0)]);
-  s.tiles.push(...sphereTiles(b, deg(4), deg(56), -1).map((t) => ({ ...t, position: add(t.position, [0, c, 0]) })));
+  s.tiles.push(...moveTiles(sphereTiles(b, deg(4), deg(56), -1), [0, c, 0]));
 }
 
 /** Mirror a solid across the plane y = c (and keep its outlines counter-clockwise). */
@@ -182,7 +182,7 @@ function mirror(s: Solid, c: number): Solid {
   return {
     body: s.body.map(m),
     matrix: s.matrix.map(m),
-    tiles: s.tiles.map((t) => ({ ...t, position: [t.position[0], 2 * c - t.position[1], t.position[2]], normal: [t.normal[0], -t.normal[1], t.normal[2]] })),
+    tiles: mirrorTiles(s.tiles, c),
   };
 }
 const join = (a: Solid, b: Solid): Solid => ({ body: [...a.body, ...b.body], matrix: [...a.matrix, ...b.matrix], tiles: [...a.tiles, ...b.tiles] });

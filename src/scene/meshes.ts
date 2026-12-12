@@ -1,12 +1,13 @@
 import {
-  BufferGeometry, CylinderGeometry, Float32BufferAttribute, InstancedBufferAttribute, InstancedMesh, LatheGeometry,
-  Matrix4, Vector2, Vector3, type Material,
+  BufferAttribute, BufferGeometry, CylinderGeometry, Float32BufferAttribute, Group, InstancedMesh, LatheGeometry, Matrix4,
+  Mesh, Vector2, Vector3, type Material,
 } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { TILE, TILE_CIRCUMRADIUS } from '../geometry/dimensions';
+import { TILE } from '../geometry/dimensions';
 import type { MeshData } from '../geometry/mesh';
 import { buildLayout, type LayoutId, type Loop } from '../geometry/profiles';
-import type { TilePlacement } from '../geometry/tiles';
+import type { Tile, TilePlacement } from '../geometry/tiles';
+import { runtime } from './runtime';
 
 const SEGMENTS = 128;
 
@@ -69,29 +70,81 @@ export const mergeAll = (loops: Loop[], fn: (l: Loop) => BufferGeometry) => {
   return merged;
 };
 
-/** One hexagonal prism, shared shape for every tile. */
-const tileShape = new CylinderGeometry(TILE_CIRCUMRADIUS, TILE_CIRCUMRADIUS, TILE.thickness, 6, 1);
+/**
+ * Every tile of one part as plain arrays: one prism per tile, running face plus side walls (the bottom is buried in
+ * the matrix and never drawn). Faces and walls get separate index lists: a rhomb's face is 2 triangles, its walls 8,
+ * and the walls are only ever seen where the section cuts a tile. Each vertex also carries its tile's centre and
+ * build order (aTile) and the tile's normal and shade (aUp), so the shader can drop tiles in one by one and cut them
+ * in section without any per-tile draw call or matrix.
+ */
+export function tileBuffers(tiles: Tile[], random = Math.random) {
+  let vertices = 0, faces = 0, walls = 0;
+  for (const t of tiles) { vertices += 5 * t.corners.length; faces += t.corners.length - 2; walls += 2 * t.corners.length; }
+  const position = new Float32Array(vertices * 3), normal = new Float32Array(vertices * 3);
+  const tile = new Float32Array(vertices * 4), up = new Float32Array(vertices * 4);
+  const faceIndex = new Uint32Array(faces * 3), wallIndex = new Uint32Array(walls * 3);
+  let v = 0, f = 0, w = 0;
+  const n = new Vector3(), d = new Vector3(), side = new Vector3(), a = new Vector3(), b = new Vector3();
+
+  for (const t of tiles) {
+    n.fromArray(t.normal);
+    // corners counter-clockwise seen from outside the running face (mirrored or flipped charts arrive reversed)
+    let corners = t.corners;
+    a.set(0, 0, 0);
+    corners.forEach((c, i) => { const q = corners[(i + 1) % corners.length]; a.x += (c[1] - q[1]) * (c[2] + q[2]); a.y += (c[2] - q[2]) * (c[0] + q[0]); a.z += (c[0] - q[0]) * (c[1] + q[1]); });
+    if (a.dot(n) < 0) corners = [...corners].reverse();
+    const order = Math.min(1, t.order * 0.75 + random() * 0.25), shade = t.thin ? 0.78 : 1;
+    const put = (p: Vector3, nx: Vector3) => {
+      position.set([p.x, p.y, p.z], v * 3);
+      normal.set([nx.x, nx.y, nx.z], v * 3);
+      tile.set([t.position[0], t.position[1], t.position[2], order], v * 4);
+      up.set([n.x, n.y, n.z, shade], v * 4);
+      return v++;
+    };
+    // running face: a fan
+    const top = corners.map((c) => put(a.fromArray(c), n));
+    for (let i = 1; i < top.length - 1; i++) faceIndex.set([top[0], top[i], top[i + 1]], (f++) * 3);
+    // side walls, each with its own flat normal
+    for (let i = 0; i < corners.length; i++) {
+      a.fromArray(corners[i]); b.fromArray(corners[(i + 1) % corners.length]);
+      side.crossVectors(d.subVectors(b, a), n).normalize();
+      const c0 = put(a, side), c1 = put(b, side);
+      const b0 = put(a.addScaledVector(n, -TILE.thickness), side), b1 = put(b.addScaledVector(n, -TILE.thickness), side);
+      wallIndex.set([c0, b0, b1, c0, b1, c1], w * 3);
+      w += 2;
+    }
+  }
+  return { position, normal, tile, up, faceIndex, wallIndex, faces, walls };
+}
 
 /**
- * All tiles of one part as a single InstancedMesh: one draw call for hundreds of tiles.
- * aOrder (0..1) says when each tile drops in during the build sequence; a little randomness keeps it organic.
+ * All tiles of one part as two static meshes sharing one vertex buffer: running faces (always drawn) and side walls
+ * (drawn only while the section is open; see Director). One draw call each, no instancing.
  */
-export function createTileMesh(tiles: TilePlacement[], material: Material, random = Math.random): InstancedMesh {
-  const geometry = tileShape.clone();
-  const order = new Float32Array(tiles.length);
-  const mesh = new InstancedMesh(geometry, material, tiles.length);
-  const m = new Matrix4(), t = new Vector3(), n = new Vector3(), z = new Vector3(), p = new Vector3();
-  tiles.forEach((tile, i) => {
-    t.fromArray(tile.tangent); n.fromArray(tile.normal); z.crossVectors(t, n);
-    // the prism's axis (local Y) points out of the running face
-    m.makeBasis(t, n, z).setPosition(p.fromArray(tile.position));
-    mesh.setMatrixAt(i, m);
-    order[i] = Math.min(1, tile.order * 0.75 + random() * 0.25);
-  });
-  geometry.setAttribute('aOrder', new InstancedBufferAttribute(order, 1));
-  mesh.frustumCulled = false; // tiles move in the vertex shader, so three.js cannot know their bounds
-  return mesh;
+export function createTileMesh(tiles: Tile[], material: Material, random = Math.random): Group {
+  const t = tileBuffers(tiles, random);
+  const attributes = {
+    position: new BufferAttribute(t.position, 3), normal: new BufferAttribute(t.normal, 3),
+    aTile: new BufferAttribute(t.tile, 4), aUp: new BufferAttribute(t.up, 4),
+  };
+  const part = (index: Uint32Array) => {
+    const geometry = new BufferGeometry();
+    for (const [name, attribute] of Object.entries(attributes)) geometry.setAttribute(name, attribute);
+    geometry.setIndex(new BufferAttribute(index, 1));
+    const mesh = new Mesh(geometry, material);
+    mesh.frustumCulled = false; // tiles move in the vertex shader during the build, so three.js cannot know their bounds
+    return mesh;
+  };
+  const group = new Group(), walls = part(t.wallIndex);
+  group.add(part(t.faceIndex), walls);
+  walls.visible = false;
+  runtime.tileWalls.add(walls);
+  walls.geometry.addEventListener('dispose', () => runtime.tileWalls.delete(walls));
+  return group;
 }
+
+/** Free a tile group made by createTileMesh. */
+export const disposeTileMesh = (group: Group) => group.children.forEach((m) => (m as Mesh).geometry.dispose());
 
 /** A plain triangle mesh as three.js geometry. `flat` gives hard edges (blades), otherwise shading is smooth. */
 export function toGeometry(m: MeshData, flat = false): BufferGeometry {

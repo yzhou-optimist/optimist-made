@@ -1,5 +1,5 @@
 import { D, FEMALE_BORE } from './dimensions';
-import { cylinderTiles, faceTiles, inGroove, sphereTiles, type TilePlacement } from './tiles';
+import { cylinderTiles, faceTiles, inGroove, sphereTiles, type Tile } from './tiles';
 
 /** A point of a cross-section: radius from the axis, then position along the axis. */
 export type Point = [r: number, y: number];
@@ -14,8 +14,8 @@ export interface Layout {
   femaleBody: Loop[];
   maleMatrix: Loop[];
   femaleMatrix: Loop[];
-  maleTiles: TilePlacement[];
-  femaleTiles: TilePlacement[];
+  maleTiles: Tile[];
+  femaleTiles: Tile[];
   /** floor of the flush grooves, if this layout has them */
   grooveFloor?: { radius: number; y0: number; y1: number };
   /** parts that tumble on their own axis instead of riding with the male or the female */
@@ -31,7 +31,7 @@ type Euler = [x: number, y: number, z: number];
 export interface Orbit {
   body: Loop[];
   matrix: Loop[];
-  tiles: TilePlacement[];
+  tiles: Tile[];
   axis: Euler;
   tilt: Euler;
   rate: number;

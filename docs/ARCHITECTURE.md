@@ -38,9 +38,20 @@ value, which makes them easy to test and to tune.
   corners on its own, then merges the results. Corners stay sharp, while a curve made of many short steps, like the
   spherical ball, shades smoothly. A test checks that every loop is counter-clockwise, because a
   clockwise loop turns the surface inside out.
-- Tiles are hexagonal prisms placed in a hexagonal packing on a cylinder or an annular face
-  (`geometry/tiles.ts`). All tiles of a part are one `InstancedMesh`: hundreds of tiles, one draw call. Tests check
-  that no two tiles overlap and that each tile's face sits exactly on the running surface.
+- **Tiles follow a Penrose rhomb tiling** (`geometry/penrose.ts`): thick and thin rhombs, five-fold stars, a pattern
+  that never repeats. It is built with de Bruijn's pentagrid: five families of parallel lines, where each crossing of
+  two lines becomes one rhomb. `geometry/tiles.ts` lays it on a flat chart of each surface: the cylinder unrolled,
+  the thrust face as it is, a Mercator map of a sphere (which keeps every rhomb's shape but shrinks tiles toward the
+  pole). Each rhomb is inset by half the gap and cut where it crosses the edge of the tiled area. A pattern that
+  never repeats cannot close around a cylinder, so each cylinder has one straight seam where the tiles are cut.
+- Tiles are flat. On a curved surface the face touches the surface at the tile's centre and the corners stand a
+  hair proud; tile size shrinks on small radii so that stays under half the running gap. Tests check full coverage
+  with no overlaps, the two rhomb shapes, the golden-ratio mix of thick to thin, and these heights.
+- **Tile rendering is built for speed.** All tiles of a part are merged into one static mesh: no per-tile objects,
+  no instancing. Running faces and side walls share one vertex buffer but are separate meshes, and the walls are
+  only drawn while the section is open, the only time a wall can be seen. A rhomb costs 2 triangles in a normal
+  view (a hexagonal prism cost 24) and 10 in section. Each vertex carries its tile's centre, normal and build order,
+  so the shader still drops tiles in one by one and finds the tiles a cut passes through.
 
 ## The drilling motor
 

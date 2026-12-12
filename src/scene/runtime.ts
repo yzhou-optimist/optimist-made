@@ -1,4 +1,4 @@
-import { Plane, Vector3, Vector4, type Object3D } from 'three';
+import { Plane, Vector3, Vector4, type Mesh, type Object3D } from 'three';
 import type { NodeName, Targets } from '../content/views';
 import { INTRO_TARGETS } from '../state/store';
 
@@ -46,6 +46,9 @@ export const runtime = {
   cameraProgress: 1,
   /** a layout morph is playing (labels hide) */
   morphing: false,
+
+  /** side walls of every tile mesh: hidden unless the section is open (only a cut shows them) */
+  tileWalls: new Set<Mesh>(),
 
   /** scene nodes labels can be pinned to; each scene registers its own */
   nodes: {} as Partial<Record<NodeName, Object3D>>,

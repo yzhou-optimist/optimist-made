@@ -1,11 +1,11 @@
-import { BufferGeometry, CylinderGeometry, InstancedMesh, TorusGeometry } from 'three';
+import { BufferGeometry, CylinderGeometry, Group, InstancedMesh, Mesh, TorusGeometry } from 'three';
 import {
   DRILL, buildBall, buildBit, buildLiner, buildLowerHousing, buildMandrel, buildRotor, buildUpperHousing, type Solid,
 } from '../../geometry/drill';
 import { merge } from '../../geometry/mesh';
 import { statorProfile } from '../../geometry/motor';
 import type { DrillMaterials } from '../materials';
-import { createInstances, createTileMesh, mergeAll, revolve, rings, toGeometry } from '../meshes';
+import { createInstances, createTileMesh, disposeTileMesh, mergeAll, revolve, rings, toGeometry } from '../meshes';
 
 /** A lathe-turned part: solid body, its outline, the infiltrated layer and its tiles. */
 function lathe(s: Solid, m: DrillMaterials) {
@@ -59,7 +59,8 @@ export type DrillGeometry = ReturnType<typeof createDrillGeometry>;
 export function disposeDrillGeometry(g: DrillGeometry) {
   const walk = (v: unknown): void => {
     if (v instanceof BufferGeometry) v.dispose();
-    else if (v instanceof InstancedMesh) { v.geometry.dispose(); v.dispose(); }
+    else if (v instanceof Group) disposeTileMesh(v);
+    else if (v instanceof Mesh) { v.geometry.dispose(); if (v instanceof InstancedMesh) v.dispose(); }
     else if (v && typeof v === 'object') Object.values(v).forEach(walk);
   };
   walk(g);

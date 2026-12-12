@@ -5,7 +5,7 @@ import { D } from '../geometry/dimensions';
 import { useShow } from '../state/store';
 import { Flow } from './Flow';
 import { createMaterials } from './materials';
-import { createLayoutGeometry, createTileMesh, disposeLayoutGeometry } from './meshes';
+import { createLayoutGeometry, createTileMesh, disposeLayoutGeometry, disposeTileMesh } from './meshes';
 import { runtime } from './runtime';
 
 /**
@@ -26,10 +26,10 @@ export function Bearing() {
 
   useEffect(() => () => {
     disposeLayoutGeometry(geo);
-    tiles.male.geometry.dispose();
-    tiles.female.geometry.dispose();
+    disposeTileMesh(tiles.male);
+    disposeTileMesh(tiles.female);
   }, [geo, tiles]);
-  useEffect(() => () => orbitTiles.forEach((m) => m.geometry.dispose()), [orbitTiles]);
+  useEffect(() => () => orbitTiles.forEach(disposeTileMesh), [orbitTiles]);
   useEffect(() => () => { Object.values(materials).forEach((m) => m.dispose()); grindRing.dispose(); }, [materials, grindRing]);
 
   const root = useRef<Group>(null);
